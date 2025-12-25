@@ -1,0 +1,71 @@
+services:
+  # PostgreSQL 15 Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: b2t-postgres
+    environment:
+      POSTGRES_USER: b2t_user
+      POSTGRES_PASSWORD: b2t_password
+      POSTGRES_DB: b2t_platform
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U b2t_user -d b2t_platform"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - b2t-network
+
+  # Redis 7 for Session Management
+  redis:
+    image: redis:7-alpine
+    container_name: b2t-redis
+    command: redis-server --appendonly yes
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - b2t-network
+
+  # Optional: Backend API (uncomment when ready to containerize)
+  # backend:
+  #   build:
+  #     context: ./backend
+  #     dockerfile: Dockerfile
+  #   container_name: b2t-backend
+  #   ports:
+  #     - "8000:8000"
+  #   environment:
+  #     - DATABASE_URL=postgresql+asyncpg://b2t_user:b2t_password@postgres:5432/b2t_platform
+  #     - REDIS_URL=redis://redis:6379/0
+  #   env_file:
+  #     - ./backend/.env
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #     redis:
+  #       condition: service_healthy
+  #   volumes:
+  #     - ./backend:/app
+  #   networks:
+  #     - b2t-network
+  #   command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+
+networks:
+  b2t-network:
+    driver: bridge
